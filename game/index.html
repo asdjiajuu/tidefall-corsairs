@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Tidefall Corsairs — a pirate game</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #04141f;
+    color: #f5efe0;
+    font-family: Georgia, 'Times New Roman', serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    padding: 12px;
+  }
+  h1 {
+    font-size: 26px;
+    letter-spacing: 2px;
+    color: #f7c948;
+    text-shadow: 0 2px 0 rgba(0,0,0,0.6);
+    margin: 4px 0 10px;
+  }
+  #wrap { position: relative; width: 960px; max-width: 100%; }
+  canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 3px solid #7a5a2e;
+    border-radius: 8px;
+    background: #0a3550;
+    touch-action: none;
+  }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    background: rgba(3, 16, 28, 0.82);
+    border-radius: 8px;
+    text-align: center;
+    padding: 20px;
+  }
+  .overlay.hidden { display: none; }
+  .overlay h2 { font-size: 34px; color: #f7c948; letter-spacing: 2px; }
+  .overlay p { font-size: 17px; line-height: 1.5; max-width: 560px; }
+  .overlay .sub { font-size: 15px; color: #cfe3ee; }
+  button {
+    font-family: inherit;
+    font-size: 18px;
+    padding: 11px 26px;
+    border-radius: 8px;
+    border: 2px solid #7a5a2e;
+    background: #f7c948;
+    color: #2a1c05;
+    cursor: pointer;
+    font-weight: bold;
+  }
+  button:hover { background: #ffd968; }
+  button:disabled { background: #8a8a8a; border-color: #555; color: #ddd; cursor: not-allowed; }
+  button.ghost { background: transparent; color: #f5efe0; border-color: #f5efe0; }
+  #howto { font-size: 15px; line-height: 1.65; color: #e8f2f8; background: rgba(255,255,255,0.06); border-radius: 8px; padding: 12px 18px; text-align: left; }
+  #howto.hidden { display: none; }
+  .shop-grid { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+  .shop-item {
+    background: rgba(255,255,255,0.07);
+    border: 1px solid #7a5a2e;
+    border-radius: 8px;
+    padding: 14px;
+    width: 200px;
+    text-align: left;
+  }
+  .shop-item h3 { font-size: 18px; color: #f7c948; margin-bottom: 6px; }
+  .shop-item p { font-size: 14px; color: #dbe9f2; margin-bottom: 10px; }
+  .shop-item .cost { display: block; font-size: 15px; color: #ffe27a; margin-bottom: 8px; }
+  .shop-item button { width: 100%; font-size: 15px; padding: 8px 10px; }
+  #touch { display: none; margin-top: 10px; width: 100%; justify-content: space-between; align-items: center; }
+  #stick {
+    width: 120px; height: 120px; border-radius: 50%;
+    background: rgba(255,255,255,0.10); border: 2px solid rgba(255,255,255,0.35);
+    position: relative; touch-action: none;
+  }
+  #knob {
+    width: 52px; height: 52px; border-radius: 50%;
+    background: rgba(247,201,72,0.85);
+    position: absolute; left: 34px; top: 34px;
+  }
+  #fireBtn {
+    width: 92px; height: 92px; border-radius: 50%;
+    background: #c0392b; border: 2px solid #f5efe0;
+    color: #fff; font-size: 16px; font-weight: bold;
+    touch-action: none;
+  }
+  @media (pointer: coarse) { #touch { display: flex; } }
+  #foot { margin-top: 10px; font-size: 13px; color: #8fb0c4; text-align: center; line-height: 1.5; }
+  #btn-mute { position: absolute; top: 8px; right: 8px; z-index: 5; font-size: 13px; padding: 6px 12px; }
+</style>
+</head>
+<body>
+<h1>⚓ Tidefall Corsairs ⚓</h1>
+<div id="wrap">
+  <canvas id="game" width="960" height="600"></canvas>
+  <button id="btn-mute">🔊 Sound on</button>
+
+  <div class="overlay" id="overlay-title">
+    <h2>Tidefall Corsairs</h2>
+    <p>Captain a pirate sloop across a storm-tossed sea. Sink rival sloops and
+    galleons, scoop up coins and chests, dig buried treasure off island beaches —
+    and never sail into a storm cell when the lightning is charging.</p>
+    <p class="sub">WASD / arrows to sail &nbsp;·&nbsp; SPACE to fire a cannon volley &nbsp;·&nbsp;
+    P pause &nbsp;·&nbsp; M mute &nbsp;·&nbsp; R restart &nbsp;·&nbsp; touch joystick + fire button on mobile</p>
+    <button id="btn-start">Set Sail</button>
+    <button id="btn-how" class="ghost">How to play</button>
+    <div id="howto" class="hidden">
+      <b>Your ship:</b> 100 hull, 3 lives. Enemy cannonballs, rocks and lightning all hurt.
+      <br><b>Waves:</b> sink every enemy to clear a wave, then spend coins in the shop.
+      Every 400 score, reinforcements sail in.
+      <br><b>Combo:</b> kills and pickups within 4 seconds raise your multiplier up to x5.
+      <br><b>Treasure:</b> sail close to an island beach (watch for the X) to dig up 150 points.
+      <br><b>Storms:</b> dark cells drift across the sea. A gold ring means lightning is
+      charging — get out or take 10 damage.
+      <br><b>Shop:</b> Swift Sails (+speed), Extra Cannon (+1 ball per volley, max 5),
+      Reinforced Hull (+25 max hull and a repair).
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="overlay-shop">
+    <h2>Wave cleared!</h2>
+    <p>Next wave: <b id="shop-wave">2</b> &nbsp;·&nbsp; Your coins: <b id="shop-coins">0</b></p>
+    <div class="shop-grid">
+      <div class="shop-item">
+        <h3>⛵ Swift Sails</h3>
+        <p>+12% top speed per level. Outrun galleons and storms.</p>
+        <span class="cost"></span>
+        <button id="buy-sail">Buy sails</button>
+      </div>
+      <div class="shop-item">
+        <h3>💣 Extra Cannon</h3>
+        <p>+1 cannonball per volley, up to 5. A proper broadside.</p>
+        <span class="cost"></span>
+        <button id="buy-cannon">Buy cannon</button>
+      </div>
+      <div class="shop-item">
+        <h3>🛡️ Reinforced Hull</h3>
+        <p>+25 max hull and repair 50 right now.</p>
+        <span class="cost"></span>
+        <button id="buy-hull">Buy plating</button>
+      </div>
+    </div>
+    <button id="btn-continue">Sail on → next wave</button>
+  </div>
+
+  <div class="overlay hidden" id="overlay-pause">
+    <h2>Paused</h2>
+    <p class="sub">Press P or Resume to keep sailing.</p>
+    <button id="btn-resume">Resume</button>
+    <button id="btn-quit" class="ghost">Quit to title</button>
+  </div>
+
+  <div class="overlay hidden" id="overlay-over">
+    <h2>Your ship is sunk!</h2>
+    <p>Final score: <b id="final-score">0</b> &nbsp;·&nbsp; reached wave <b id="final-wave">1</b></p>
+    <p class="sub">The tide takes another captain. The sea remembers the bold.</p>
+    <button id="btn-again">Sail again</button>
+    <button id="btn-title" class="ghost">Title screen</button>
+  </div>
+</div>
+
+<div id="touch">
+  <div id="stick"><div id="knob"></div></div>
+  <button id="fireBtn">FIRE</button>
+</div>
+
+<div id="foot">
+  Tidefall Corsairs — a fresh entry for the best pirate game bounty. Static files only; no network, no accounts, no purchases.
+</div>
+
+<script src="src/config.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/logic.js"></script>
+<script src="src/render.js"></script>
+<script src="src/input.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
